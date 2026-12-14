@@ -11,3 +11,9 @@ export const updateNoteSchema = z.object({ title, body }).partial();
 export type UpdateNoteDto = z.infer<typeof updateNoteSchema>;
 
 export const noteId = { schema: z.uuid() };
+
+export const listNotesQuerySchema = z.object({
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+    offset: z.coerce.number().int().min(0).default(0),
+});
+export type ListNotesQuery = z.infer<typeof listNotesQuerySchema>;

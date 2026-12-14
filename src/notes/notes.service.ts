@@ -1,44 +1,67 @@
-import { randomUUID } from 'node:crypto';
 import {
     Injectable,
     NotFoundException,
 } from '@nestjs/common';
 
-import { type CreateNoteDto, type UpdateNoteDto } from './notes.schema.js';
-import type { Note } from '../database/schema.js';
+import { InjectDrizzle } from '@nestjs/drizzle';
+import { desc, eq, asc } from 'drizzle-orm';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+
+import { notes, type Note } from '../database/schema.js';
+import { type CreateNoteDto, type UpdateNoteDto, type ListNotesQuery } from './notes.schema.js';
+
 
 @Injectable()
 export class NotesService {
-    private readonly notes = new Map<string, Note>();
+    constructor(
+        @InjectDrizzle()
+        private readonly db: NodePgDatabase
+    ) { }
 
-    findAll(): Note[] {
-        return [...this.notes.values()];
+    findAll({ limit, offset }: ListNotesQuery): Promise<Note[]> {
+        return this.db
+            .select()
+            .from(notes)
+            .orderBy(desc(notes.createdAt), asc(notes.title))
+            .limit(limit)
+            .offset(offset)
     }
 
-    findOne(id: string): Note {
-        const note = this.notes.get(id);
-        if (!note) {
-            throw new NotFoundException();
-        }
-        return note;
+    async findOne(id: string): Promise<Note | null> {
+        const [note] = await this.db
+            .select()
+            .from(notes)
+            .where(eq(notes.id, id))
+            .limit(1)
+
+        return note ?? null
     }
 
-    create(dto: CreateNoteDto): Note {
-        const now = new Date();
-        const note: Note = { id: randomUUID(), ...dto, createdAt: now, updatedAt: now };
-        this.notes.set(note.id, note);
-        return note;
+    async create(dto: CreateNoteDto): Promise<Note | null> {
+        const [note] = await this.db
+            .insert(notes)
+            .values(dto)
+            .returning()
+
+        return note ?? null
     }
 
-    update(id: string, dto: UpdateNoteDto): Note {
-        const note = this.findOne(id);
-        Object.assign(note, dto, { updatedAt: new Date() });
-        return note;
+    async update(id: string, dto: UpdateNoteDto): Promise<Note | null> {
+        const [note] = await this.db
+            .update(notes)
+            .set({ ...dto, updatedAt: new Date() })
+            .where(eq(notes.id, id))
+            .returning()
+
+        return note ?? null
     }
 
-    remove(id: string): void {
-        if (!this.notes.delete(id)) {
-            throw new NotFoundException();
-        }
+    async remove(id: string): Promise<boolean> {
+        const [deletedNote] = await this.db
+            .delete(notes)
+            .where(eq(notes.id, id))
+            .returning()
+
+        return Boolean(deletedNote)
     }
 }
