@@ -7,38 +7,63 @@ import {
     Param,
     Patch,
     Post,
+    Query,
+    NotFoundException
 } from '@nestjs/common';
 
 import { NotesService } from './notes.service.js';
-import { noteId, createNoteSchema, updateNoteSchema, type CreateNoteDto, type UpdateNoteDto } from './notes.schema.js'
+import {
+    noteId,
+    createNoteSchema,
+    updateNoteSchema,
+    listNotesQuerySchema,
+    type CreateNoteDto,
+    type UpdateNoteDto,
+    type ListNotesQuery
+} from './notes.schema.js'
 
 @Controller('notes')
 export class NotesController {
     constructor(private readonly notesService: NotesService) { }
 
     @Get()
-    findAll() {
-        return this.notesService.findAll();
+    findAll(@Query({ schema: listNotesQuerySchema }) query: ListNotesQuery) {
+        return this.notesService.findAll(query);
     }
 
     @Get(':id')
-    findOne(@Param('id', noteId) id: string) {
-        return this.notesService.findOne(id);
+    async findOne(@Param('id', noteId) id: string) {
+        const note = await this.notesService.findOne(id);
+        if (!note) {
+            throw new NotFoundException()
+        }
+        return note
     }
 
     @Post()
-    create(@Body({ schema: createNoteSchema }) dto: CreateNoteDto) {
-        return this.notesService.create(dto);
+    async create(@Body({ schema: createNoteSchema }) dto: CreateNoteDto) {
+        const createdNote = await this.notesService.create(dto);
+        if (!createdNote) {
+            throw new NotFoundException()
+        }
+        return createdNote
     }
 
     @Patch(':id')
-    update(@Param('id', noteId) id: string, @Body({ schema: updateNoteSchema }) dto: UpdateNoteDto) {
-        return this.notesService.update(id, dto);
+    async update(@Param('id', noteId) id: string, @Body({ schema: updateNoteSchema }) dto: UpdateNoteDto) {
+        const updatedNote = await this.notesService.update(id, dto);
+        if (!updatedNote) {
+            throw new NotFoundException()
+        }
+        return updatedNote
     }
 
     @Delete(':id')
     @HttpCode(204)
-    remove(@Param('id', noteId) id: string) {
-        this.notesService.remove(id);
+    async remove(@Param('id', noteId) id: string) {
+        const isRemoved = await this.notesService.remove(id);
+        if (!isRemoved) {
+            throw new NotFoundException()
+        }
     }
 }
