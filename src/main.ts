@@ -1,16 +1,16 @@
-import {
-  StandardSchemaValidationPipe,
-} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import { NodeAdapter } from '@nestjs/platform-node';
+import { NodeAdapter, type NestNodeApplication } from '@nestjs/platform-node';
 import { AppModule } from './app.module.js';
+import { type Env } from './config.js';
 
-const app = await NestFactory.create(
-  {
-    imports: [AppModule],
-  },
+const app = await NestFactory.create<NestNodeApplication>(
+  AppModule,
   new NodeAdapter(),
 );
 
-app.useGlobalPipes(new StandardSchemaValidationPipe());
-await app.listen(process.env.PORT ?? 3000);
+app.enableShutdownHooks();
+
+const config = app.get<ConfigService<Env, true>>(ConfigService);
+
+await app.listen(config.get('PORT', { infer: true }));
