@@ -5,8 +5,6 @@ config({
     path: '.env.local'
 })
 
-console.log(process.env.DATABASE_URL)
-
 export default defineConfig({
     dialect: 'postgresql',
     schema: './src/database/schema.ts',
@@ -14,4 +12,5 @@ export default defineConfig({
     dbCredentials: {
         url: process.env.DATABASE_URL!,
     },
+    verbose: true,
 });
