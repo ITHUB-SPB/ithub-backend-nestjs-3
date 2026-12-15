@@ -8,7 +8,7 @@ import { NotesModule } from "./notes/notes.module.js";
 
 @Module({
     imports: [
-        ConfigModule.forRoot({ isGlobal: true, validationSchema: envSchema }),
+        ConfigModule.forRoot({ isGlobal: true, validationSchema: envSchema, envFilePath: '.env.local' }),
         DrizzleModule.forRootAsync({
             inject: [ConfigService],
             useFactory: (config: ConfigService<Env, true>) => ({
