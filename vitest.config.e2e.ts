@@ -1,0 +1,14 @@
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+    resolve: { tsconfigPaths: true },
+    test: {
+        globals: true,
+        root: './',
+        include: ['test/**/*.e2e-spec.ts'],
+        env: {
+            DATABASE_URL: 'postgres://unused-in-tests',
+            JWT_SECRET: 'test-only-jwt-secret-of-at-least-32-bytes',
+        },
+    },
+});
