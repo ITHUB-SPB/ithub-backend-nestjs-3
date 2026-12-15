@@ -1,6 +1,9 @@
 
 import { Body, Controller, HttpCode, Post, UnauthorizedException } from '@nestjs/common';
 import { Public, TokenService } from '@nestjs/authentication';
+import { SkipThrottle, Throttle, hours, minutes } from '@nestjs/throttler';
+import { ApiSecurity } from '@nestjs/swagger';
+
 import {
     refreshTokenSchema,
     signInSchema,
@@ -12,6 +15,7 @@ import {
 import { CredentialsService } from './credentials.service.js';
 
 @Public()
+@ApiSecurity({})
 @Controller('auth')
 export class AuthController {
     constructor(
@@ -19,12 +23,18 @@ export class AuthController {
         private readonly tokenService: TokenService,
     ) { }
 
+    @SkipThrottle({ account: true })
+    @Throttle({ default: { limit: 10, ttl: hours(1) } })
     @Post('sign-up')
     async signUp(@Body({ schema: signUpSchema }) body: SignUpDto) {
         const user = await this.credentialsService.register(body.email, body.password);
         return this.tokenService.issue(user.id, { method: 'password', claims: { amr: ['pwd'] } });
     }
 
+    @Throttle({
+        default: { limit: 30, ttl: minutes(15) },
+        account: { limit: 5, ttl: minutes(15) },
+    })
     @Post('token')
     @HttpCode(200)
     async token(@Body({ schema: signInSchema }) body: SignInDto) {

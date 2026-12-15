@@ -4,7 +4,7 @@ import {
 } from '@nestjs/common';
 
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { desc, eq, asc } from 'drizzle-orm';
+import { desc, eq, asc, and } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { notes, type Note } from '../database/schema.js';
@@ -18,50 +18,55 @@ export class NotesService {
         private readonly db: NodePgDatabase
     ) { }
 
-    findAll({ limit, offset }: ListNotesQuery): Promise<Note[]> {
+    findAll(ownerId: string, { limit, offset }: ListNotesQuery): Promise<Note[]> {
         return this.db
             .select()
             .from(notes)
+            .where(eq(notes.ownerId, ownerId))
             .orderBy(desc(notes.createdAt), asc(notes.title))
             .limit(limit)
             .offset(offset)
     }
 
-    async findOne(id: string): Promise<Note | null> {
+    async findOne(ownerId: string, id: string): Promise<Note | null> {
         const [note] = await this.db
             .select()
             .from(notes)
-            .where(eq(notes.id, id))
+            .where(this.owned(ownerId, id))
             .limit(1)
 
         return note ?? null
     }
 
-    async create(dto: CreateNoteDto): Promise<Note | null> {
+    async create(ownerId: string, dto: CreateNoteDto): Promise<Note | null> {
         const [note] = await this.db
             .insert(notes)
-            .values(dto)
+            .values({ ...dto, ownerId })
             .returning()
 
         return note ?? null
     }
 
-    async update(id: string, dto: UpdateNoteDto): Promise<Note | null> {
+    async update(ownerId: string, id: string, dto: UpdateNoteDto): Promise<Note | null> {
         const [note] = await this.db
             .update(notes)
             .set({ ...dto, updatedAt: new Date() })
-            .where(eq(notes.id, id))
+            .where(this.owned(ownerId, id))
             .returning()
 
         return note ?? null
     }
 
-    async remove(id: string): Promise<boolean> {
+    async remove(ownerId: string, id: string): Promise<boolean> {
         const [deletedNote] = await this.db
             .delete(notes)
-            .where(eq(notes.id, id))
+            .where(this.owned(ownerId, id))
             .returning()
 
         return Boolean(deletedNote)
+    }
+
+    private owned(ownerId: string, id: string) {
+        return and(eq(notes.id, id), eq(notes.ownerId, ownerId));
     }
 }
