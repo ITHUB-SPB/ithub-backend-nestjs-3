@@ -1,3 +1,4 @@
+import { NotesGateway } from './notes.gateway.js';
 import {
     Injectable,
     NotFoundException,
@@ -15,7 +16,8 @@ import { type CreateNoteDto, type UpdateNoteDto, type ListNotesQuery } from './n
 export class NotesService {
     constructor(
         @InjectDrizzle()
-        private readonly db: NodePgDatabase
+        private readonly db: NodePgDatabase,
+        private readonly gateway: NotesGateway
     ) { }
 
     findAll(ownerId: string, { limit, offset }: ListNotesQuery): Promise<Note[]> {
@@ -44,6 +46,7 @@ export class NotesService {
             .values({ ...dto, ownerId })
             .returning()
 
+        if (note) this.gateway.publish('note:created', note);
         return note ?? null
     }
 
@@ -54,6 +57,7 @@ export class NotesService {
             .where(this.owned(ownerId, id))
             .returning()
 
+        if (note) this.gateway.publish('note:updated', note);
         return note ?? null
     }
 
@@ -63,6 +67,7 @@ export class NotesService {
             .where(this.owned(ownerId, id))
             .returning()
 
+        if (deletedNote) this.gateway.publish('note:deleted', deletedNote);
         return Boolean(deletedNote)
     }
 
