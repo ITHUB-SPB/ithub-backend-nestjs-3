@@ -1,10 +1,10 @@
 services:
-    postgres-project3:
-        image: postgres:18
-        container_name: postgres-project3
-        environment:
-            POSTGRES_USER: postgres
-            POSTGRES_PASSWORD: postgres
-            POSTGRES_DB: dev
-        ports:
-            - 5433:5432
+  postgres-project3:
+    image: postgres:18
+    container_name: postgres-project3
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: dev
+    ports:
+      - 5431:5432
