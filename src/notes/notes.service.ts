@@ -22,7 +22,7 @@ export class NotesService {
         return this.db
             .select()
             .from(notes)
-            .where(eq(notes.ownerId, ownerId))
+            .where(eq(notes.authorId, ownerId))
             .orderBy(desc(notes.createdAt), asc(notes.title))
             .limit(limit)
             .offset(offset)
@@ -41,7 +41,11 @@ export class NotesService {
     async create(ownerId: string, dto: CreateNoteDto): Promise<Note | null> {
         const [note] = await this.db
             .insert(notes)
-            .values({ ...dto, ownerId })
+            .values({
+                title: dto.title,
+                content: dto.body, 
+                authorId: ownerId,
+            })
             .returning()
 
         return note ?? null
@@ -67,6 +71,6 @@ export class NotesService {
     }
 
     private owned(ownerId: string, id: string) {
-        return and(eq(notes.id, id), eq(notes.ownerId, ownerId));
+        return and(eq(notes.id, id), eq(notes.authorId, ownerId));
     }
 }

@@ -26,6 +26,11 @@ export class UsersRepository {
         return user ?? null;
     }
 
+    async findByEmail(email: string): Promise<User | null> {
+    const [user] = await this.db.select(columns).from(users).where(eq(users.email, normalize(email)));
+    return user ?? null;
+  }
+
     /** For password sign-in only. */
     async findCredentials(email: string): Promise<{ user: User; passwordHash: string } | null> {
         const [row] = await this.db.select().from(users).where(eq(users.email, normalize(email)));
