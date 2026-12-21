@@ -8,6 +8,7 @@ import { DrizzleModule } from '@nestjs/drizzle';
 import { drizzle } from 'drizzle-orm/node-postgres';
 
 import { envSchema, type Env } from './config.js';
+import { FilesModule } from './files/files.module.js';
 import { NotesModule } from "./notes/notes.module.js";
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -48,6 +49,7 @@ import { HealthModule } from './health/health.module.js';
                 getTracker: (req) => `${accountEmail(req)}|${normalizeIp(req.ip)}`,
             },
         ]),
+        FilesModule,
         NotesModule,
         UsersModule,
         AuthModule,
