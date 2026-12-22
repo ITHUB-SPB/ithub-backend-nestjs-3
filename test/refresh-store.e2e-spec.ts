@@ -15,7 +15,7 @@ describe.skipIf(!url)('DrizzleRefreshTokenStore', () => {
     const db = drizzle({ client: pool });
 
     beforeAll(async () => {
-        await migrate(db, { migrationsFolder: fileURLToPath(new URL('../drizzle', import.meta.url)) });
+        await migrate(db, { migrationsFolder: fileURLToPath(new URL('../src/database/migrations', import.meta.url)) });
     });
     afterAll(() => pool.end());
 

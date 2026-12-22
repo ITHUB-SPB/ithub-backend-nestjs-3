@@ -1,4 +1,6 @@
 import { Module, StandardSchemaValidationPipe } from "@nestjs/common";
+import { EventEmitterModule } from '@nestjs/event-emitter';
+import { LocksModule } from '@nestjs/locks';
 import { APP_PIPE, APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthenticationModule } from '@nestjs/authentication';
@@ -17,6 +19,9 @@ import { HealthModule } from './health/health.module.js';
 @Module({
     imports: [
         ConfigModule.forRoot({ isGlobal: true, validationSchema: envSchema, envFilePath: '.env.local' }),
+        EventEmitterModule.forRoot(),
+        // Like the event emitter, these locks are local to one API process.
+        LocksModule.forRoot({ allowInMemoryStorage: true }),
         DrizzleModule.forRootAsync({
             inject: [ConfigService],
             useFactory: (config: ConfigService<Env, true>) => ({

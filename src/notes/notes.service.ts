@@ -1,7 +1,6 @@
-import {
-    Injectable,
-    NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
+import { Locks } from '@nestjs/locks';
+import { NotesEvents } from './notes.events.js';
 
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { desc, eq, asc, and } from 'drizzle-orm';
@@ -15,7 +14,9 @@ import { type CreateNoteDto, type UpdateNoteDto, type ListNotesQuery } from './n
 export class NotesService {
     constructor(
         @InjectDrizzle()
-        private readonly db: NodePgDatabase
+        private readonly db: NodePgDatabase,
+        private readonly events: NotesEvents,
+        private readonly locks: Locks,
     ) { }
 
     findAll(ownerId: string, { limit, offset }: ListNotesQuery): Promise<Note[]> {
@@ -42,28 +43,48 @@ export class NotesService {
         const [note] = await this.db
             .insert(notes)
             .values({ ...dto, ownerId })
-            .returning()
+            .returning();
+
+        if (note) this.events.publish('note.created', note);
 
         return note ?? null
     }
 
-    async update(ownerId: string, id: string, dto: UpdateNoteDto): Promise<Note | null> {
-        const [note] = await this.db
-            .update(notes)
-            .set({ ...dto, updatedAt: new Date() })
-            .where(this.owned(ownerId, id))
-            .returning()
+    update(ownerId: string, id: string, dto: UpdateNoteDto): Promise<Note | null> {
+        return this.withNoteLock(ownerId, id, async () => {
+            const [note] = await this.db
+                .update(notes)
+                .set({ ...dto, updatedAt: new Date() })
+                .where(this.owned(ownerId, id))
+                .returning();
 
-        return note ?? null
+            if (note) this.events.publish('note.updated', note);
+            return note ?? null;
+        });
     }
 
-    async remove(ownerId: string, id: string): Promise<boolean> {
-        const [deletedNote] = await this.db
-            .delete(notes)
-            .where(this.owned(ownerId, id))
-            .returning()
+    remove(ownerId: string, id: string): Promise<boolean> {
+        return this.withNoteLock(ownerId, id, async () => {
+            const [note] = await this.db
+                .delete(notes)
+                .where(this.owned(ownerId, id))
+                .returning();
 
-        return Boolean(deletedNote)
+            if (note) this.events.publish('note.deleted', note);
+            return Boolean(note);
+        });
+    }
+
+    private async withNoteLock<T>(ownerId: string, id: string, action: () => Promise<T>): Promise<T> {
+        // PATCH and DELETE share the key. Keep the lock through event publication.
+        const lock = await this.locks.acquire(`note:${ownerId}:${id.toLowerCase()}`);
+        if (!lock) throw new ConflictException('This note is being modified. Retry the request.');
+
+        try {
+            return await action();
+        } finally {
+            await lock.release();
+        }
     }
 
     private owned(ownerId: string, id: string) {

@@ -8,10 +8,14 @@ import {
     Patch,
     Post,
     Query,
+    Sse,
+    UnauthorizedException,
     NotFoundException
 } from '@nestjs/common';
-import { CurrentUser } from '@nestjs/authentication';
+import { CurrentSession, CurrentUser, type JwtClaims } from '@nestjs/authentication';
 
+import { ApiProduces, ApiOperation } from '@nestjs/swagger';
+import { NotesEvents } from './notes.events.js';
 import { NotesService } from './notes.service.js';
 import {
     noteId,
@@ -26,11 +30,24 @@ import {
 
 @Controller('notes')
 export class NotesController {
-    constructor(private readonly notesService: NotesService) { }
+    constructor(
+        private readonly notesService: NotesService,
+        private readonly events: NotesEvents,
+    ) { }
 
     @Get()
     findAll(@CurrentUser('id') userId: string, @Query({ schema: listNotesQuerySchema }) query: ListNotesQuery) {
         return this.notesService.findAll(userId, query);
+    }
+
+    @Sse('events')
+    @ApiOperation({ summary: 'Stream changes to the current user’s notes' })
+    @ApiProduces('text/event-stream')
+    stream(@CurrentUser('id') userId: string, @CurrentSession() session: JwtClaims) {
+        if (!session?.exp || session.exp * 1000 <= Date.now()) {
+            throw new UnauthorizedException();
+        }
+        return this.events.stream(userId, new Date(session.exp * 1000));
     }
 
     @Get(':id')
